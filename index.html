@@ -1,34 +1,13 @@
 <!doctype html>
-<html lang="ru">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Сокращатель</title>
-<style>
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
-         background: #0f1117; color: #eee; font: 16px system-ui, sans-serif; }
-  main { width: 100%; max-width: 420px; background: #1a1d27; padding: 28px; border-radius: 16px; }
-  h1 { margin: 0 0 20px; font-size: 22px; }
-  input, button { width: 100%; padding: 14px; margin-bottom: 12px; border-radius: 10px; font: inherit; }
-  input { background: #0f1117; color: #eee; border: 1px solid #333849; }
-  input:focus { outline: 2px solid #5b7cfa; }
-  button { border: 0; background: #5b7cfa; color: #fff; font-weight: 600; cursor: pointer; }
-  button:disabled { opacity: .5; }
-  #out { margin: 8px 0 0; word-break: break-all; text-align: center; }
-  a { color: #8fa6ff; }
-</style>
-<main>
-  <h1>Сокращатель ссылок</h1>
-  <form id="f">
-    <input id="u" type="url" placeholder="Вставь длинную ссылку" required>
-    <input id="p" type="password" placeholder="Пароль" required>
-    <button id="b">Сократить и скопировать</button>
-  </form>
-  <p id="out"></p>
-</main>
+<meta name="viewport" content="width=device-width">
+<input id="u" placeholder="Длинная ссылка" size="40">
+<input id="p" type="password" placeholder="Пароль">
+<button id="b">Сократить</button>
+<p id="out"></p>
 <script>
-const URL_ = 'https://uotfwmcnjshmfdjfqqnx.supabase.co';
-const KEY = 'sb_publishable_KvTG7mx5MdQkCf6cotHSYw_IbrrvOM0';
+const URL_ = 'https://ПРОЕКТ.supabase.co';
+const KEY = 'ТВОЙ_КЛЮЧ';
 
 async function rpc(name, body) {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
@@ -37,4 +16,28 @@ async function rpc(name, body) {
     body: JSON.stringify(body)
   });
   const text = await r.text();
-  if (!r.ok) throw
+  if (!r.ok) throw new Error(text);
+  return text ? JSON.parse(text) : null;
+}
+
+const code = location.hash.slice(1);
+if (code) {
+  document.body.textContent = 'Открываю…';
+  rpc('get_link', { c: code })
+    .then(url => url ? location.replace(url) : document.body.textContent = 'Ссылка не найдена')
+    .catch(() => document.body.textContent = 'Ошибка, обнови страницу');
+} else {
+  b.onclick = async () => {
+    const c = Math.random().toString(36).slice(2, 7);
+    const short = location.origin + location.pathname + '#' + c;
+    const copied = navigator.clipboard.writeText(short).then(() => true, () => false);
+    out.textContent = 'Сохраняю…';
+    try {
+      await rpc('add_link', { c, u: u.value.trim(), pass: p.value });
+      out.textContent = short + (await copied ? ' (скопировано)' : ' (скопируй вручную)');
+    } catch (e) {
+      out.textContent = 'Не сохранилось, ссылка не работает: ' + e.message;
+    }
+  };
+}
+</script>
