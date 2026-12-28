@@ -1,43 +1,191 @@
+
 <!doctype html>
+<html lang="ru">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<input id="u" placeholder="Длинная ссылка" size="40">
-<input id="p" type="password" placeholder="Пароль">
-<button id="b">Сократить</button>
-<p id="out"></p>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сокращатель ссылок</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  max-width: 500px;
+  margin: 70px auto;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  background: #f5f5f5;
+  color: #222;
+}
+main {
+  background: white;
+  padding: 25px;
+  border-radius: 14px;
+  box-shadow: 0 4px 20px #0001;
+}
+input, button {
+  width: 100%;
+  padding: 13px;
+  margin: 7px 0;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  font-size: 15px;
+}
+button {
+  background: #222;
+  color: white;
+  cursor: pointer;
+  border: 0;
+}
+button:disabled { opacity: .5; }
+#out {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+</style>
+</head>
+<body>
+<main>
+  <h2 id="title">Сократить ссылку</h2>
+
+  <div id="create">
+    <input id="u" type="url"
+      placeholder="https://example.com">
+    <input id="p" type="password"
+      placeholder="Придумай пароль" minlength="4">
+    <button id="b">Сократить</button>
+  </div>
+
+  <div id="open" hidden>
+    <input id="openPass" type="password"
+      placeholder="Введи пароль от ссылки">
+    <button id="openBtn">Открыть ссылку</button>
+  </div>
+
+  <p id="out"></p>
+</main>
+
 <script>
 const URL_ = 'https://uotfwmcnjshmfdjfqqnx.supabase.co';
 const KEY = 'sb_publishable_KvTG7mx5MdQkCf6cotHSYw_IbrrvOM0';
 
+const $ = id => document.getElementById(id);
+
 async function rpc(name, body) {
   const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    headers: {
+      apikey: KEY,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
     body: JSON.stringify(body)
   });
+
   const text = await r.text();
-  if (!r.ok) throw new Error(text);
+
+  if (!r.ok) {
+    console.error('Supabase error:', r.status, text);
+    throw new Error(`Supabase ${r.status}: ${text}`);
+  }
+
   return text ? JSON.parse(text) : null;
 }
 
 const code = location.hash.slice(1);
+
 if (code) {
-  document.body.textContent = 'Открываю…';
-  rpc('get_link', { c: code })
-    .then(url => url ? location.replace(url) : document.body.textContent = 'Ссылка не найдена')
-    .catch(() => document.body.textContent = 'Ошибка, обнови страницу');
-} else {
-  b.onclick = async () => {
-    const c = Math.random().toString(36).slice(2, 7);
-    const short = location.origin + location.pathname + '#' + c;
-    const copied = navigator.clipboard.writeText(short).then(() => true, () => false);
-    out.textContent = 'Сохраняю…';
+  $('title').textContent = 'Защищённая ссылка';
+  $('create').hidden = true;
+  $('open').hidden = false;
+
+  $('openBtn').onclick = async () => {
+    const pass = $('openPass').value;
+
+    if (!pass) {
+      $('out').textContent = 'Введи пароль';
+      return;
+    }
+
+    $('openBtn').disabled = true;
+    $('out').textContent = 'Проверяю пароль…';
+
     try {
-      await rpc('add_link', { c, u: u.value.trim(), pass: p.value });
-      out.textContent = short + (await copied ? ' (скопировано)' : ' (скопируй вручную)');
+      const result = await rpc('get_link', {
+        c: code,
+        pass: pass
+      });
+
+      if (result && result.success && result.url) {
+        location.replace(result.url);
+      } else {
+        $('out').textContent = 'Неверный пароль или ссылка не найдена';
+      }
     } catch (e) {
-      out.textContent = 'Не сохранилось, ссылка не работает: ' + e.message;
+      console.error(e);
+      $('out').textContent = 'Ошибка: ' + e.message;
+    } finally {
+      $('openBtn').disabled = false;
+    }
+  };
+
+} else {
+
+  $('b').onclick = async () => {
+    const originalUrl = $('u').value.trim();
+    const pass = $('p').value;
+
+    if (!originalUrl || !pass) {
+      $('out').textContent = 'Заполни оба поля';
+      return;
+    }
+
+    if (pass.length < 4) {
+      $('out').textContent = 'Пароль должен быть не короче 4 символов';
+      return;
+    }
+
+    try {
+      new URL(originalUrl);
+    } catch {
+      $('out').textContent = 'Некорректная ссылка';
+      return;
+    }
+
+    const c = Math.random().toString(36).slice(2, 9);
+    const short = location.origin + location.pathname + '#' + c;
+
+    $('b').disabled = true;
+    $('out').textContent = 'Сохраняю…';
+
+    try {
+      const result = await rpc('add_link', {
+        c: c,
+        u: originalUrl,
+        pass: pass
+      });
+
+      if (!result || !result.success) {
+        throw new Error('Ссылка не сохранена');
+      }
+
+      let copied = false;
+
+      try {
+        await navigator.clipboard.writeText(short);
+        copied = true;
+      } catch {}
+
+      $('out').textContent = copied
+        ? short + ' (скопировано)'
+        : short + ' (скопируй вручную)';
+
+    } catch (e) {
+      console.error(e);
+      $('out').textContent = 'Ошибка: ' + e.message;
+    } finally {
+      $('b').disabled = false;
     }
   };
 }
 </script>
+</body>
+</html>
