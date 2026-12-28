@@ -1,100 +1,468 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Сокращатель ссылок</title>
-</head>
-<body>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="Быстрый и удобный сокращатель ссылок">
+  <title>Shortly — Сокращатель ссылок</title>
 
-<h2>Сократить ссылку</h2>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-<input id="u" type="url" placeholder="Длинная ссылка">
-<button id="b">Сократить</button>
-<p id="out"></p>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(ellipse at 50% 0%, #27204b 0%, transparent 55%),
+        #09090b;
+      color: #f4f4f5;
+      font-family: Inter, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+    }
 
-<script>
-const URL_ = 'https://uotfwmcnjshmfdjfqqnx.supabase.co';
-const KEY = 'sb_publishable_KvTG7mx5MdQkCf6cotHSYw_IbrrvOM0';
+    .container {
+      width: 100%;
+      max-width: 470px;
+    }
 
-async function rpc(name, body) {
-  const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
-    method: 'POST',
-    headers: {
-      apikey: KEY,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(body)
-  });
+    .logo {
+      text-align: center;
+      margin-bottom: 28px;
+    }
 
-  const text = await r.text();
-  if (!r.ok) throw new Error(text);
-  return text ? JSON.parse(text) : null;
-}
+    .logo-icon {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 15px;
+      border-radius: 17px;
+      background: linear-gradient(135deg, #8b5cf6, #6366f1);
+      font-size: 25px;
+      box-shadow: 0 8px 35px #8b5cf644;
+    }
 
-const code = location.hash.slice(1);
+    .logo h1 {
+      font-size: 29px;
+      letter-spacing: -1px;
+      font-weight: 750;
+    }
 
-if (code) {
-  document.body.textContent = 'Перенаправление...';
+    .logo p {
+      margin-top: 8px;
+      color: #a1a1aa;
+      font-size: 14px;
+    }
 
-  rpc('get_link', { c: code })
-    .then(result => {
-      if (result?.success && result.url) {
-        location.replace(result.url);
-      } else {
-        document.body.textContent = 'Ссылка не найдена';
+    .card {
+      padding: 28px;
+      background: #18181b;
+      border: 1px solid #303036;
+      border-radius: 23px;
+      box-shadow: 0 25px 80px #00000055;
+    }
+
+    .card h2 {
+      font-size: 19px;
+      margin-bottom: 8px;
+    }
+
+    .description {
+      color: #a1a1aa;
+      font-size: 13px;
+      margin-bottom: 23px;
+      line-height: 1.5;
+    }
+
+    input {
+      width: 100%;
+      height: 53px;
+      padding: 0 16px;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
+      outline: none;
+      background: #09090b;
+      color: white;
+      font-size: 15px;
+      transition: border .2s, box-shadow .2s;
+    }
+
+    input:focus {
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 3px #8b5cf622;
+    }
+
+    input::placeholder {
+      color: #71717a;
+    }
+
+    button {
+      width: 100%;
+      height: 53px;
+      margin-top: 13px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #8b5cf6, #6366f1);
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s, transform .2s;
+    }
+
+    button:active {
+      transform: scale(.98);
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: wait;
+    }
+
+    .result {
+      display: none;
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #3f3f46;
+      border-radius: 13px;
+      background: #09090b;
+    }
+
+    .result.show {
+      display: block;
+    }
+
+    .result-label {
+      margin-bottom: 10px;
+      color: #a1a1aa;
+      font-size: 12px;
+    }
+
+    .result-link {
+      overflow-wrap: anywhere;
+      color: #c4b5fd;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .copy-button {
+      height: 43px;
+      margin-top: 13px;
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      font-size: 13px;
+    }
+
+    .message {
+      min-height: 20px;
+      margin-top: 15px;
+      color: #a1a1aa;
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .footer {
+      margin-top: 22px;
+      text-align: center;
+      color: #71717a;
+      font-size: 12px;
+    }
+
+    .loader {
+      width: 36px;
+      height: 36px;
+      margin: 0 auto 20px;
+      border: 3px solid #3f3f46;
+      border-top-color: #a78bfa;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    .redirect {
+      text-align: center;
+    }
+
+    .redirect p {
+      color: #a1a1aa;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 17px;
       }
-    })
-    .catch(error => {
-      console.error(error);
-      document.body.textContent = 'Ошибка загрузки ссылки';
-    });
 
-} else {
-  b.onclick = async () => {
-    const url = u.value.trim();
+      .card {
+        padding: 23px 19px;
+        border-radius: 19px;
+      }
 
-    if (!url) {
-      out.textContent = 'Введи ссылку';
-      return;
+      .logo h1 {
+        font-size: 26px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <header class="logo">
+      <div class="logo-icon">↗</div>
+      <h1>Shortly</h1>
+      <p>Короткие ссылки. Быстро и просто.</p>
+    </header>
+
+    <section class="card" id="app">
+      <h2>Сократить ссылку</h2>
+      <p class="description">
+        Вставь длинную ссылку и получи короткую,
+        которой удобно делиться.
+      </p>
+
+      <form id="form">
+        <input
+          id="url"
+          type="url"
+          placeholder="https://example.com/long-link"
+          autocomplete="url"
+          required
+        >
+
+        <button id="submit" type="submit">
+          Сократить ссылку
+        </button>
+      </form>
+
+      <div class="result" id="result">
+        <div class="result-label">Твоя короткая ссылка</div>
+        <div class="result-link" id="shortLink"></div>
+        <button class="copy-button" id="copy" type="button">
+          Копировать ссылку
+        </button>
+      </div>
+
+      <div class="message" id="message" role="status"></div>
+    </section>
+
+    <footer class="footer">
+      Simple link shortener
+    </footer>
+  </main>
+
+  <script>
+    const SUPABASE_URL =
+      'https://uotfwmcnjshmfdjfqqnx.supabase.co';
+
+    const SUPABASE_KEY =
+      'sb_publishable_KvTG7mx5MdQkCf6cotHSYw_IbrrvOM0';
+
+    const form = document.getElementById('form');
+    const input = document.getElementById('url');
+    const submit = document.getElementById('submit');
+    const message = document.getElementById('message');
+    const resultBox = document.getElementById('result');
+    const shortLink = document.getElementById('shortLink');
+    const copyButton = document.getElementById('copy');
+    const app = document.getElementById('app');
+
+    async function rpc(name, body) {
+      const response = await fetch(
+        `${SUPABASE_URL}/rest/v1/rpc/${name}`,
+        {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        }
+      );
+
+      const text = await response.text();
+
+      if (!response.ok) {
+        throw new Error(
+          `Supabase ${response.status}: ${text}`
+        );
+      }
+
+      return text ? JSON.parse(text) : null;
     }
 
-    try {
-      new URL(url);
-    } catch {
-      out.textContent = 'Некорректная ссылка';
-      return;
+    function showMessage(text) {
+      message.textContent = text;
     }
 
-    const c = Math.random().toString(36).slice(2, 9);
-    const short = location.origin + location.pathname + '#' + c;
+    function makeCode() {
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
 
-    b.disabled = true;
-    out.textContent = 'Сохраняю...';
+      return Array.from(bytes)
+        .map(byte => byte.toString(16).padStart(2, '0'))
+        .join('');
+    }
 
-    try {
-      await rpc('add_link', {
-        c: c,
-        u: url,
-        pass: 'no-password'
-      });
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      const copied = document.execCommand('copy');
+      textarea.remove();
+
+      if (!copied) {
+        throw new Error('Не удалось скопировать ссылку');
+      }
+    }
+
+    // Обработка короткой ссылки
+    async function redirectIfNeeded() {
+      const code = location.hash.slice(1).trim();
+
+      if (!code) return false;
+
+      app.innerHTML = `
+        <div class="redirect">
+          <div class="loader"></div>
+          <h2 style="margin-bottom:10px">Перенаправление</h2>
+          <p>Проверяем короткую ссылку...</p>
+        </div>
+      `;
 
       try {
-        await navigator.clipboard.writeText(short);
-        out.textContent = short + ' (скопировано)';
-      } catch {
-        out.textContent = short;
+        const data = await rpc('get_link', { c: code });
+
+        if (!data || !data.success || !data.url) {
+          throw new Error('Ссылка не найдена или больше недоступна');
+        }
+
+        const destination = new URL(data.url);
+
+        if (!['http:', 'https:'].includes(destination.protocol)) {
+          throw new Error('Недопустимый адрес перенаправления');
+        }
+
+        location.replace(destination.href);
+      } catch (error) {
+        console.error(error);
+
+        app.innerHTML = `
+          <div class="redirect">
+            <h2 style="margin-bottom:12px">Не удалось открыть ссылку</h2>
+            <p id="redirectError"></p>
+            <button type="button" id="homeButton">
+              На главную
+            </button>
+          </div>
+        `;
+
+        document.getElementById('redirectError').textContent =
+          error.message || 'Неизвестная ошибка';
+
+        document.getElementById('homeButton').onclick = () => {
+          location.href = location.pathname;
+        };
       }
 
-    } catch (e) {
-      console.error(e);
-      out.textContent = 'Ошибка: ' + e.message;
-    } finally {
-      b.disabled = false;
+      return true;
     }
-  };
-}
-</script>
+
+    // Создание короткой ссылки
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      resultBox.classList.remove('show');
+      showMessage('');
+
+      let originalUrl;
+
+      try {
+        originalUrl = new URL(input.value.trim());
+
+        if (!['http:', 'https:'].includes(originalUrl.protocol)) {
+          throw new Error();
+        }
+      } catch {
+        showMessage('Введи корректную ссылку, начинающуюся с https:// или http://');
+        return;
+      }
+
+      submit.disabled = true;
+      submit.textContent = 'Создаю ссылку...';
+
+      try {
+        const code = makeCode();
+
+        const shortUrl =
+          location.origin + location.pathname + '#' + code;
+
+        const response = await rpc('add_link', {
+          c: code,
+          u: originalUrl.href,
+          pass: 'no-password'
+        });
+
+        if (response && response.success === false) {
+          throw new Error(response.message || 'Не удалось сохранить ссылку');
+        }
+
+        shortLink.textContent = shortUrl;
+        resultBox.classList.add('show');
+
+        try {
+          await copyText(shortUrl);
+          copyButton.textContent = 'Скопировано ✓';
+          showMessage('Ссылка создана и скопирована!');
+        } catch {
+          copyButton.textContent = 'Копировать ссылку';
+          showMessage('Ссылка создана. Нажми «Копировать ссылку».');
+        }
+
+      } catch (error) {
+        console.error(error);
+        showMessage('Ошибка: ' + error.message);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Сократить ссылку';
+      }
+    });
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await copyText(shortLink.textContent);
+        copyButton.textContent = 'Скопировано ✓';
+      } catch (error) {
+        showMessage(error.message);
+      }
+    });
+
+    // Запуск
+    redirectIfNeeded();
+  </script>
 </body>
 </html>
